@@ -1,0 +1,17 @@
+# secrets : ne jamais pousser
+*.key
+*.pem
+tls.crt
+.env
+values-secret.yaml
+kubeconfig*
+# build .NET
+bin/
+obj/
+# Helm
+helm/gigs/charts/*.tgz
+*.tgz
+# divers
+.vs/
+.vscode/
+.DS_Store
