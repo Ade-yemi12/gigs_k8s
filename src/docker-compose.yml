@@ -76,6 +76,8 @@ services:
 
   sql.data:
     image: mssql-linux
+    environment:
+      - MSSQL_SA_PASSWORD=Pass@word
     build:
       context: ./Database
       dockerfile: Dockerfile
