@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identity-api
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: identity-api
+    app.kubernetes.io/part-of: gigs
+spec:
+  replicas: {{ .Values.identityApi.replicaCount }}
+  selector:
+    matchLabels:
+      app: identity-api
+  template:
+    metadata:
+      labels:
+        app: identity-api
+        app.kubernetes.io/part-of: gigs
+        tier: backend
+    spec:
+      imagePullSecrets:
+        {{- toYaml .Values.global.imagePullSecrets | nindent 8 }}
+      containers:
+        - name: identity-api
+          image: "{{ .Values.identityApi.image.repository }}:{{ .Values.identityApi.image.tag }}"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 80
+          env:
+            - name: RedisHost
+              value: redis:6379
+            - name: HostRabbitmq
+              value: rabbitmq
+            - name: RabbitMQUser
+              value: gigs
+            - name: RabbitMQPassword
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-secret
+                  key: RABBITMQ_PASSWORD
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          readinessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 20
