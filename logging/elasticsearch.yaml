@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: elasticsearch, namespace: logging}
+spec:
+  serviceName: elasticsearch
+  selector: {matchLabels: {app: elasticsearch}}
+  template:
+    metadata: {labels: {app: elasticsearch}}
+    spec:
+      enableServiceLinks: false
+      securityContext: {fsGroup: 1000}
+      containers:
+        - name: elasticsearch
+          image: docker.elastic.co/elasticsearch/elasticsearch:8.19.0
+          ports: [{containerPort: 9200}]
+          env:
+            - {name: discovery.type, value: single-node}
+            - {name: xpack.security.enabled, value: "false"}
+            - {name: ES_JAVA_OPTS, value: "-Xms1g -Xmx1g"}
+          resources:
+            requests: {cpu: 500m, memory: 2Gi}
+            limits: {cpu: "2", memory: 2Gi}
+          startupProbe: {tcpSocket: {port: 9200}, periodSeconds: 10, failureThreshold: 30}
+          readinessProbe: {httpGet: {path: /_cluster/health, port: 9200}, timeoutSeconds: 5}
+          livenessProbe: {tcpSocket: {port: 9200}, periodSeconds: 20}
+          volumeMounts: [{name: data, mountPath: /usr/share/elasticsearch/data}]
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: local-path
+        resources: {requests: {storage: 10Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: elasticsearch, namespace: logging}
+spec:
+  selector: {app: elasticsearch}
+  ports: [{port: 9200}]
