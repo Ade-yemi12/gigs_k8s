@@ -38,7 +38,7 @@ Ce qui est demandé :
 - des **logs centralisés** avec une pile EFK (Elasticsearch, Fluent Bit, Kibana) ;
 - un **chart Helm** qui installe toute l'application en une commande.
 
-Le sujet complet est dans `projet.md` (fourni par l'enseignant).
+Le code et le sujet viennent du [dépôt du cours](https://github.com/bart120/m2cloud26/tree/main/projet_k8s).
 
 ## 2. Petit lexique
 
@@ -76,7 +76,7 @@ Le code est dans `src/`. Les liens ci-dessous ont été vérifiés dans le code,
 | `jobs-api` | .NET Core 2.1 | API des offres d'emploi | sql-data (base `dotnetgigs.jobs`), rabbitmq (publie un événement quand quelqu'un postule) | 80 |
 | `applicants-api` | .NET Core 2.1 | API des candidats | sql-data (base `dotnetgigs.applicants`), rabbitmq (reçoit les événements) | 80 |
 | `identity-api` | .NET Core 2.1 | Utilisateurs | user-data (Redis), rabbitmq (reçoit les événements) | 80 |
-| `sql-data` | SQL Server 2017 | Base de données | — | 1433 |
+| `sql-data` | SQL Server 2022 | Base de données | — | 1433 |
 | `user-data` | Redis | Cache des utilisateurs | — | 6379 |
 | `rabbitmq` | RabbitMQ | Bus de messages entre les API | — | 5672 (15672 admin) |
 
@@ -87,6 +87,8 @@ Le code est dans `src/`. Les liens ci-dessous ont été vérifiés dans le code,
 - Les identifiants RabbitMQ `guest`/`guest` sont écrits en dur dans le code : on utilise l'image officielle `rabbitmq:3-management`, qui les accepte.
 
 ## 4. L'architecture retenue
+
+![Schéma d'architecture](docs/architecture.png)
 
 ```mermaid
 flowchart TB
@@ -122,7 +124,7 @@ Seul `web` est accessible depuis l'extérieur, et uniquement en HTTPS. Tous les 
 
 | Sujet | Choix | Pourquoi |
 | --- | --- | --- |
-| Cluster | **minikube** local, 2 nœuds (3 si 32 Go de RAM), CNI **Calico** | Gratuit, accepté par le sujet. Calico est nécessaire pour que les NetworkPolicies soient appliquées. |
+| Cluster | **minikube** local, 3 nœuds, CNI **Calico** | Gratuit, accepté par le sujet. Calico est nécessaire pour que les NetworkPolicies soient appliquées. |
 | Registry | **Docker Hub** en privé + `imagePullSecret` `regcred` | Le plus simple. |
 | Ingress controller | Addon minikube `ingress` (ingress-nginx), **installé hors du chart** | Le sujet interdit de l'embarquer dans le chart. Note : ingress-nginx n'est plus maintenu depuis mars 2026 ; Traefik est l'alternative. |
 | Déploiement | **Un chart Helm** `helm/gigs`, templates écrits directement | Le sujet accepte « manifestes ou templates Helm » : on évite d'écrire tout deux fois. |
@@ -143,6 +145,8 @@ Seul `web` est accessible depuis l'extérieur, et uniquement en HTTPS. Tous les 
 | sql-data | 500m / 2Gi (notre choix) | 2 / 3Gi (notre choix) | — |
 | rabbitmq | 100m / 256Mi (notre choix) | 1 / 1Gi (notre choix) | — |
 
+**Replicas :** web 2 (sessions persistantes sur l'Ingress, à cause du jeton anti-CSRF), jobs-api 2 à 5. applicants-api et identity-api restent à 1 : chaque replica consommerait le même message RabbitMQ (doublons).
+
 Chaque pod a aussi une limite disque `ephemeral-storage` (request 256Mi, limit 1Gi). Les valeurs « notre choix » ne sont pas données par le sujet ; SQL Server exige au moins 2 Go de mémoire.
 
 ## 5. Organisation du dépôt
@@ -158,15 +162,16 @@ gigs_k8s/
 │   ├── Foundation/
 │   └── Database/          # Dockerfile SQL Server + scripts d'initialisation
 ├── docker/
-│   └── README.md          # commandes de build et de push, convention de tags
+│   ├── README.md          # convention de tags
+│   └── build-push.sh      # build et push des 5 images
 ├── helm/
 │   └── gigs/              # LE chart de l'application (sans contrôleur d'ingress)
 │       ├── Chart.yaml
 │       ├── values.yaml
 │       └── templates/
 │           ├── data/      # sql-data, user-data, rabbitmq
-│           ├── apps/      # web, applicants-api, jobs-api, identity-api
-│           ├── ingress.yaml, hpa.yaml, configmap.yaml, secrets.yaml
+│           ├── apps/      # apps.yaml : web et les 3 API
+│           ├── ingress.yaml, hpa.yaml, secrets.yaml
 │           └── networkpolicies.yaml, rbac.yaml
 ├── security/
 │   └── tls/README.md      # commande openssl (aucune clé privée commitée)
@@ -174,6 +179,7 @@ gigs_k8s/
 ├── logging/               # Elasticsearch, Kibana, values Fluent Bit, export Kibana
 ├── scripts/
 │   ├── cluster-up.sh      # crée le cluster de zéro
+│   ├── deploy.sh          # installe application, surveillance et logs
 │   └── load-test.sh       # test de charge pour le HPA
 └── docs/
     ├── architecture.png   # schéma exigé
@@ -221,88 +227,62 @@ gh auth login && docker login
 
 Vérifier : `git --version && docker run --rm hello-world && kubectl version --client && helm version && minikube version`
 
-**Machine de démo :** prévoir au moins 16 Go de RAM et un processeur x86 (SQL Server 2017 et .NET Core 2.1 n'existent pas pour les puces ARM).
+**Machine de démo :** prévoir au moins 16 Go de RAM et un processeur x86 (les images SQL Server n'existent pas pour les puces ARM).
 
 ## 9. Builder et pousser les images
 
-Tester d'abord l'application en local :
+Tester d'abord en local : `cd src && docker compose up --build`, puis http://localhost:8080 (`docker compose down` ensuite).
+
+Créer sur Docker Hub un dépôt **privé** nommé `gigs`, puis :
 
 ```bash
-cd src
-docker compose up --build        # puis ouvrir http://localhost:8080
+docker login -u <compte>
+HUB=<compte> bash docker/build-push.sh 1.0.0
 ```
 
-Construire et pousser les 5 images (depuis `src/`) :
-
-```bash
-export HUB=<compte-docker-hub>
-export V=1.0.0
-docker build -f Web/Dockerfile                     -t $HUB/gigs-web:$V .
-docker build -f Services/Applicants.Api/Dockerfile -t $HUB/gigs-applicants-api:$V .
-docker build -f Services/Jobs.Api/Dockerfile       -t $HUB/gigs-jobs-api:$V .
-docker build -f Services/Identity.Api/Dockerfile   -t $HUB/gigs-identity-api:$V .
-docker build -f Database/Dockerfile Database/      -t $HUB/gigs-sql-data:$V
-for app in web applicants-api jobs-api identity-api sql-data; do docker push $HUB/gigs-$app:$V; done
-```
-
-Convention de tags : `<compte>/gigs-<app>:<version>`, jamais `latest` seul. Détails dans [`docker/README.md`](docker/README.md).
+Un seul dépôt privé (limite du plan gratuit), un tag par application : `<compte>/gigs:<app>-<version>`. Pour un autre compte, modifier `image.repository` dans `helm/gigs/values.yaml`.
 
 ## 10. Déployer sur un cluster vierge
 
 ```bash
-# 1. Créer le cluster (minikube + Calico + ingress + metrics-server)
-./scripts/cluster-up.sh
-
-# 2. Autoriser le cluster à télécharger les images privées
-kubectl create secret docker-registry regcred -n gigs \
-  --docker-server=https://index.docker.io/v1/ \
-  --docker-username=$HUB --docker-password=<jeton-docker-hub>
-
-# 3. Certificat HTTPS auto-signé
-openssl req -x509 -nodes -days 365 -newkey rsa:2048 -keyout tls.key -out tls.crt \
-  -subj "/CN=gigs.local" -addext "subjectAltName=DNS:gigs.local"
-kubectl create secret tls gigs-tls --cert=tls.crt --key=tls.key -n gigs
-
-# 4. Installer l'application
-helm install gigs helm/gigs -n gigs --set sql.saPassword='<mot-de-passe-fort>'
-
-# 5. Installer la surveillance
-helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
-helm install monitoring prometheus-community/kube-prometheus-stack \
-  -n monitoring --create-namespace -f monitoring/kube-prometheus-values.yaml
-
-# 6. Installer les logs
-kubectl create namespace logging
-kubectl apply -f logging/elasticsearch.yaml -f logging/kibana.yaml
-helm repo add fluent https://fluent.github.io/helm-charts
-helm install fluent-bit fluent/fluent-bit -n logging -f logging/fluent-bit-values.yaml
+./scripts/cluster-up.sh   # minikube 3 nœuds, Calico, Ingress, metrics-server, réglages noyau
+./scripts/deploy.sh       # secrets, certificat TLS, application, Prometheus, EFK
 ```
 
-> Ces commandes décrivent l'architecture cible. Elles seront vérifiées et complétées au fil des phases.
+`deploy.sh` demande un jeton Docker Hub (lecture seule) et un mot de passe SQL fort. Rien de tout cela n'est enregistré dans Git. Compter plusieurs minutes pour le premier téléchargement des images.
 
 ## 11. Accéder aux applications
 
-| Application | Accès |
-| --- | --- |
-| Site web | `echo "$(minikube ip) gigs.local" \| sudo tee -a /etc/hosts`, puis https://gigs.local (certificat auto-signé : accepter l'avertissement) |
-| Prometheus | `kubectl port-forward -n monitoring svc/monitoring-kube-prometheus-prometheus 9090`, puis http://localhost:9090 |
-| Grafana | `kubectl port-forward -n monitoring svc/monitoring-grafana 3000:80`, puis http://localhost:3000 |
-| Kibana | `kubectl port-forward -n logging svc/kibana 5601`, puis http://localhost:5601 |
-| RabbitMQ (admin) | `kubectl port-forward -n gigs svc/rabbitmq 15672`, puis http://localhost:15672 |
+Depuis une VM Ubuntu avec navigateur sur Windows, lancer chaque accès dans la VM :
+
+| Application | Commande | Adresse |
+| --- | --- | --- |
+| Site web (HTTPS) | `sudo KUBECONFIG=$HOME/.kube/config kubectl port-forward --address 0.0.0.0 -n ingress-nginx svc/ingress-nginx-controller 80:80 443:443` | https://gigs.local |
+| Prometheus | `kubectl port-forward --address 0.0.0.0 -n monitoring svc/monitoring-kube-prometheus-prometheus 9090` | http://gigs.local:9090 |
+| Grafana (`admin`) | `kubectl port-forward --address 0.0.0.0 -n monitoring svc/monitoring-grafana 3000:80` | http://gigs.local:3000 |
+| Kibana | `kubectl port-forward --address 0.0.0.0 -n logging svc/kibana 5601` | http://gigs.local:5601 |
+
+Dans le fichier `hosts` de Windows : `<IP de la VM> gigs.local`. Le certificat est auto-signé : accepter l'avertissement. Prometheus, Grafana et Kibana ne passent pas par l'Ingress : accès d'administration temporaire, en HTTP, sans authentification pour Kibana et Prometheus.
+
+Mot de passe Grafana : `kubectl get secret -n monitoring monitoring-grafana -o jsonpath='{.data.admin-password}' | base64 -d`
 
 ## 12. Vérifier l'état du cluster
 
 ```bash
 kubectl get nodes
-kubectl get all -n gigs -o wide          # pods, services, nœud de chaque pod
-kubectl describe pod <pod> -n gigs       # détails et événements d'un pod
-kubectl logs deploy/jobs-api -n gigs     # logs d'une application
+kubectl get all -n gigs -o wide
+kubectl describe pod <pod> -n gigs
+kubectl logs deploy/jobs-api -n gigs
 kubectl top nodes && kubectl top pods -n gigs
-kubectl get hpa -n gigs -w               # autoscaling en direct
-kubectl auth can-i list pods -n gigs --as=system:serviceaccount:gigs:identity-api-sa   # doit répondre no
+kubectl get networkpolicy -n gigs
+kubectl get hpa -n gigs -w                 # pendant ./scripts/load-test.sh
+kubectl auth can-i list pods -n gigs --as=system:serviceaccount:gigs:identity-api-sa   # no
+curl -k --resolve gigs.local:443:$(minikube ip) https://gigs.local
 ```
 
-Dans Prometheus, la page **Status > Targets** doit montrer toutes les cibles « UP ». Dans Kibana, la data view `gigs-logs-*` montre les logs de toutes les applications.
+- Prometheus, **Status > Target health** : toutes les cibles « UP ».
+- Grafana : dashboard **Gigs**.
+- Kibana : **Dashboard jobs-api** et recherche enregistrée **Erreurs gigs**. Pour provoquer une erreur : ouvrir https://gigs.local/jobs/apply/9999.
 
 ## 13. Règles Git de l'équipe
 
@@ -326,17 +306,17 @@ gh pr create --fill --base main
 
 - [x] Dépôt GitHub et arborescence
 - [x] Code fourni copié dans `src/`
-- [ ] Dockerfiles corrigés (SQL Server : mot de passe et attente au démarrage)
-- [ ] 5 images privées sur Docker Hub
-- [ ] Cluster minikube + Calico + ingress + metrics-server
-- [ ] Chart Helm : données, API, web, Ingress HTTPS
-- [ ] Requests, limits, sondes et affinités sur chaque pod
-- [ ] HPA + test de charge
-- [ ] ServiceAccount + RBAC
-- [ ] NetworkPolicies
-- [ ] Prometheus, kube-state-metrics, métriques du plan de contrôle
-- [ ] EFK, dashboard Kibana et recherche d'erreurs
-- [ ] Schéma d'architecture `docs/architecture.png`
+- [x] Dockerfiles corrigés (SQL Server : mot de passe et attente au démarrage)
+- [x] 5 images privées sur Docker Hub
+- [x] Cluster minikube + Calico + ingress + metrics-server
+- [x] Chart Helm : données, API, web, Ingress HTTPS
+- [x] Requests, limits, sondes et affinités sur chaque pod
+- [x] HPA + test de charge
+- [x] ServiceAccount + RBAC
+- [x] NetworkPolicies
+- [x] Prometheus, kube-state-metrics, métriques du plan de contrôle
+- [x] EFK, dashboard Kibana et recherche d'erreurs
+- [x] Schéma d'architecture `docs/architecture.png`
 - [ ] AUTHORS.TXT
 - [ ] Test complet sur cluster vierge
 

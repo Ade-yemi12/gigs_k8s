@@ -1,0 +1,6 @@
+NAME       REFERENCE             TARGETS        MINPODS   MAXPODS   REPLICAS   AGE
+jobs-api   Deployment/jobs-api   cpu: 42%/60%   2         5         5          9m2s
+jobs-api   Deployment/jobs-api   cpu: 16%/60%   2         5         5          9m32s
+jobs-api   Deployment/jobs-api   cpu: 79%/60%   2         5         5          10m
+jobs-api   Deployment/jobs-api   cpu: 84%/60%   2         5         5          11m
+jobs-api   Deployment/jobs-api   cpu: 83%/60%   2         5         5          12m
