@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gigs-dashboard
+  namespace: monitoring
+  labels: {grafana_dashboard: "1"}
+data:
+  gigs.json: |
+    {"title": "Gigs", "uid": "gigs", "time": {"from": "now-1h", "to": "now"}, "panels": [
+     {"id": 1, "type": "timeseries", "title": "CPU par pod", "gridPos": {"x":0,"y":0,"w":12,"h":8},
+      "targets": [{"expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"gigs\",container!=\"\"}[5m]))"}]},
+     {"id": 2, "type": "timeseries", "title": "Memoire par pod", "gridPos": {"x":12,"y":0,"w":12,"h":8},
+      "fieldConfig": {"defaults": {"unit": "bytes"}},
+      "targets": [{"expr": "sum by (pod) (container_memory_working_set_bytes{namespace=\"gigs\",container!=\"\"})"}]},
+     {"id": 3, "type": "timeseries", "title": "Redemarrages", "gridPos": {"x":0,"y":8,"w":12,"h":8},
+      "targets": [{"expr": "sum by (pod) (kube_pod_container_status_restarts_total{namespace=\"gigs\"})"}]},
+     {"id": 4, "type": "timeseries", "title": "Replicas disponibles", "gridPos": {"x":12,"y":8,"w":12,"h":8},
+      "targets": [{"expr": "kube_deployment_status_replicas_available{namespace=\"gigs\"}"}]}
+    ]}

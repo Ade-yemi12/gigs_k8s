@@ -19,3 +19,8 @@ kubectl -n ingress-nginx rollout status deploy/ingress-nginx-controller --timeou
 kubectl -n kube-system rollout status deploy/metrics-server --timeout=300s
 
 kubectl create namespace gigs --dry-run=client -o yaml | kubectl apply -f -
+
+# métriques de kube-proxy accessibles à Prometheus
+kubectl -n kube-system get cm kube-proxy -o yaml \
+  | sed 's/metricsBindAddress: .*/metricsBindAddress: 0.0.0.0:10249/' | kubectl replace -f -
+kubectl -n kube-system rollout restart ds/kube-proxy
