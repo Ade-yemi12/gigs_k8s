@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: sql-data
+  labels: {{- include "gigs.labels" "sql-data" | nindent 4 }}
+spec:
+  serviceName: sql-data
+  replicas: 1
+  selector:
+    matchLabels: {app: sql-data}
+  template:
+    metadata:
+      labels:
+        {{- include "gigs.labels" "sql-data" | nindent 8 }}
+        tier: data
+    spec:
+      enableServiceLinks: false
+      securityContext: {fsGroup: 10001}
+      imagePullSecrets: [{name: {{ .Values.pullSecret }}}]
+      containers:
+        - name: sql-data
+          image: "{{ .Values.image.repository }}:sql-data-{{ .Values.image.tag }}"
+          ports: [{containerPort: 1433}]
+          env:
+            - name: MSSQL_SA_PASSWORD
+              valueFrom: {secretKeyRef: {name: gigs-sql, key: SA_PASSWORD}}
+          resources: {{- toYaml .Values.resources.sql | nindent 12 }}
+          startupProbe:
+            tcpSocket: {port: 1433}
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            exec:
+              command: ["/bin/bash", "-c", "/opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P \"$MSSQL_SA_PASSWORD\" -d dotnetgigs.applicants -Q 'SELECT 1'"]
+            periodSeconds: 15
+            timeoutSeconds: 10
+          livenessProbe:
+            tcpSocket: {port: 1433}
+            periodSeconds: 20
+          volumeMounts: [{name: data, mountPath: /var/opt/mssql}]
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: {{ .Values.sql.storageClass }}
+        resources: {requests: {storage: {{ .Values.sql.storage }}}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sql-data
+  labels: {{- include "gigs.labels" "sql-data" | nindent 4 }}
+spec:
+  selector: {app: sql-data}
+  ports: [{port: 1433}]

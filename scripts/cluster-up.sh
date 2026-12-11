@@ -11,6 +11,7 @@ minikube start --driver=docker --nodes=3 --cpus=4 --memory=6g \
 
 minikube addons enable ingress
 minikube addons enable metrics-server
+minikube addons enable storage-provisioner-rancher
 
 kubectl wait --for=condition=Ready nodes --all --timeout=300s
 kubectl -n ingress-nginx rollout status deploy/ingress-nginx-controller --timeout=300s
