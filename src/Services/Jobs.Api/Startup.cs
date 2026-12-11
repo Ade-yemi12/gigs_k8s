@@ -1,4 +1,4 @@
-﻿
+﻿ 
 using System;
 using Autofac;
 using Autofac.Extensions.DependencyInjection;
@@ -37,9 +37,8 @@ namespace Jobs.Api
                     {
                         sbc.Host(Configuration["HostRabbitmq"], "/", h =>
                         {
-                            h.Username(Configuration["RabbitMQUser"]);
-                            h.Password(Configuration["RabbitMQPassword"]);
-
+                            h.Username("guest");
+                            h.Password("guest");
                         });
 
                         sbc.ExchangeType = ExchangeType.Fanout;

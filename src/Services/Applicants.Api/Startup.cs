@@ -42,9 +42,8 @@ namespace Applicants.Api
                     {
                         var host = cfg.Host(new Uri($"rabbitmq://{Configuration["HostRabbitmq"]}/"), h =>
                         {
-                            h.Username(Configuration["RabbitMQUser"]);
-                            h.Password(Configuration["RabbitMQPassword"]);
-
+                            h.Username("guest");
+                            h.Password("guest");
                         });
 
                         // https://stackoverflow.com/questions/39573721/disable-round-robin-pattern-and-use-fanout-on-masstransit
@@ -64,7 +63,7 @@ namespace Applicants.Api
             builder.Populate(services);
             ApplicationContainer = builder.Build();
 
-            return new AutofacServiceProvider(ApplicationContainer);
+            return new AutofacServiceProvider(ApplicationContainer); 
         }
 
         // This method gets called by the runtime. Use this method to configure the HTTP request pipeline.

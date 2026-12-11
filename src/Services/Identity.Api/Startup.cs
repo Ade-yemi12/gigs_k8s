@@ -1,4 +1,4 @@
-﻿
+﻿ 
 using System;
 using Autofac;
 using Autofac.Extensions.DependencyInjection;
@@ -56,9 +56,8 @@ namespace Identity.Api
                     {
                         var host = cfg.Host(new Uri($"rabbitmq://{Configuration["HostRabbitmq"]}/"), h =>
                         {
-                            h.Username(Configuration["RabbitMQUser"]);
-                            h.Password(Configuration["RabbitMQPassword"]);
-
+                            h.Username("guest");
+                            h.Password("guest");
                         });
 
                         // https://stackoverflow.com/questions/39573721/disable-round-robin-pattern-and-use-fanout-on-masstransit
