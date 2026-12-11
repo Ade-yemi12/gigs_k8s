@@ -1,6 +1,7 @@
 #!/bin/bash
 # Crée le cluster de zéro : 3 noeuds, Calico, Ingress, metrics-server
 set -euo pipefail
+sudo sysctl -w fs.inotify.max_user_instances=1024 fs.inotify.max_user_watches=524288
 
 # les options extra-config exposent les métriques du plan de contrôle à Prometheus
 minikube start --driver=docker --nodes=3 --cpus=4 --memory=6g \
