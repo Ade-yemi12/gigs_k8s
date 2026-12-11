@@ -57,3 +57,7 @@ apps:
       RedisHost: user-data:6379
       Logging__LogLevel__Default: Information
     resources: *api
+ingress:
+  host: gigs.local
+  className: nginx
+  tlsSecret: gigs-tls
