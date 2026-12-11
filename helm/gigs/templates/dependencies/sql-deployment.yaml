@@ -36,6 +36,8 @@ spec:
                 secretKeyRef:
                   name: sql-secret
                   key: MSSQL_SA_PASSWORD
+            - name: HOME
+              value: /var/opt/mssql
           resources:
             requests:
               cpu: 500m
