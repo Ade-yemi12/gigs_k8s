@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jobs-api
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: jobs-api
+    app.kubernetes.io/part-of: gigs
+spec:
+  replicas: {{ .Values.jobsApi.replicaCount }}
+  selector:
+    matchLabels:
+      app: jobs-api
+  template:
+    metadata:
+      labels:
+        app: jobs-api
+        app.kubernetes.io/part-of: gigs
+        tier: backend
+    spec:
+      imagePullSecrets:
+        {{- toYaml .Values.global.imagePullSecrets | nindent 8 }}
+      containers:
+        - name: jobs-api
+          image: "{{ .Values.jobsApi.image.repository }}:{{ .Values.jobsApi.image.tag }}"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 80
+          env:
+            - name: MSSQL_SA_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: sql-secret
+                  key: MSSQL_SA_PASSWORD
+            - name: ConnectionString
+              value: "Server=sql-server;User=sa;Password=$(MSSQL_SA_PASSWORD);Database=dotnetgigs.jobs;TrustServerCertificate=True;"
+            - name: HostRabbitmq
+              value: rabbitmq
+            - name: RabbitMQUser
+              value: gigs
+            - name: RabbitMQPassword
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-secret
+                  key: RABBITMQ_PASSWORD
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          readinessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 20
