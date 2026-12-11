@@ -24,7 +24,7 @@ apps:
     env:
       ApiSettings__IdentityApiUrl: http://identity-api
       ApiSettings__JobsApiUrl: http://jobs-api
-      Logging__LogLevel__Default: Information
+      Logging__Console__LogLevel__Default: Information
     resources:
       requests: {cpu: 4m, memory: 900Mi, ephemeral-storage: 256Mi}
       limits: {cpu: "1", memory: 2000Mi, ephemeral-storage: 1Gi}
@@ -35,7 +35,7 @@ apps:
     connectionKey: JOBS_CONNECTION
     env:
       HostRabbitmq: rabbitmq
-      Logging__LogLevel__Default: Information
+      Logging__Console__LogLevel__Default: Information
     resources: &api
       requests: {cpu: 500m, memory: 500Mi, ephemeral-storage: 256Mi}
       limits: {cpu: "1", memory: 1500Mi, ephemeral-storage: 1Gi}
@@ -46,7 +46,7 @@ apps:
     connectionKey: APPLICANTS_CONNECTION
     env:
       HostRabbitmq: rabbitmq
-      Logging__LogLevel__Default: Information
+      Logging__Console__LogLevel__Default: Information
     resources: *api
   identity-api:
     tier: api
@@ -55,9 +55,14 @@ apps:
     env:
       HostRabbitmq: rabbitmq
       RedisHost: user-data:6379
-      Logging__LogLevel__Default: Information
+      Logging__Console__LogLevel__Default: Information
     resources: *api
 ingress:
   host: gigs.local
   className: nginx
   tlsSecret: gigs-tls
+hpa:
+  target: jobs-api
+  minReplicas: 2
+  maxReplicas: 5
+  cpu: 60

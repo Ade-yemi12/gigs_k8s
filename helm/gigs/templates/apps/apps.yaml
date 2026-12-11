@@ -13,7 +13,9 @@ metadata:
   name: {{ $name }}
   labels: {{- include "gigs.labels" $name | nindent 4 }}
 spec:
+  {{- if ne $name $.Values.hpa.target }}
   replicas: {{ $app.replicas }}
+  {{- end }}
   selector:
     matchLabels: {app: {{ $name }}}
   template:
@@ -25,6 +27,10 @@ spec:
         checksum/config: {{ toYaml $app.env | sha256sum }}
     spec:
       enableServiceLinks: false
+      {{- if eq $name "identity-api" }}
+      serviceAccountName: identity-api-sa
+      automountServiceAccountToken: false
+      {{- end }}
       imagePullSecrets: [{name: {{ $.Values.pullSecret }}}]
       affinity:
         podAffinity:
