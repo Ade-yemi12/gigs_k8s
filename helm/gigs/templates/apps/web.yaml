@@ -19,8 +19,15 @@ spec:
         app.kubernetes.io/part-of: gigs
         tier: frontend
     spec:
-      imagePullSecrets:
-        {{- toYaml .Values.global.imagePullSecrets | nindent 8 }}
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app: web
       containers:
         - name: web
           image: "{{ .Values.web.image.repository }}:{{ .Values.web.image.tag }}"
@@ -28,6 +35,11 @@ spec:
           ports:
             - name: http
               containerPort: 80
+          env:
+            - name: ApiSettings__IdentityApiUrl
+              value: "http://identity-api"
+            - name: ApiSettings__JobsApiUrl
+              value: "http://jobs-api"
           resources:
             requests:
               cpu: 4m

@@ -17,8 +17,6 @@ spec:
         app: sql-server
         app.kubernetes.io/part-of: gigs
     spec:
-      imagePullSecrets:
-        {{- toYaml .Values.global.imagePullSecrets | nindent 8 }}
       terminationGracePeriodSeconds: 60
       securityContext:
         fsGroup: 10001
